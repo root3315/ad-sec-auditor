@@ -12,6 +12,7 @@ public class AdAuditorService
     private readonly AuditOptions _options;
     private readonly List<SecurityFinding> _findings = new();
     private int _findingCounter;
+    private AdQueryHelper? _queryHelper;
 
     public AdAuditorService(AuditOptions options)
     {
@@ -28,6 +29,8 @@ public class AdAuditorService
 
         try
         {
+            _queryHelper = new AdQueryHelper(_options);
+
             if (_options.CheckPasswordPolicy)
             {
                 await AuditPasswordPolicyAsync();
@@ -80,6 +83,10 @@ public class AdAuditorService
                 isCompliant: false
             );
         }
+        finally
+        {
+            _queryHelper?.Dispose();
+        }
 
         result.AuditEndTime = DateTime.UtcNow;
         result.Findings = _findings;
@@ -131,7 +138,7 @@ public class AdAuditorService
     private void CheckMinimumPasswordLength()
     {
         const int minimumRecommendedLength = 14;
-        int currentLength = GetPasswordMinimumLength();
+        int currentLength = _queryHelper?.GetPasswordMinimumLength() ?? 0;
 
         AddFinding(
             "PWD-001",
@@ -149,7 +156,7 @@ public class AdAuditorService
 
     private void CheckPasswordComplexity()
     {
-        bool isEnabled = IsPasswordComplexityEnabled();
+        bool isEnabled = _queryHelper?.IsPasswordComplexityEnabled() ?? false;
 
         AddFinding(
             "PWD-002",
@@ -168,7 +175,7 @@ public class AdAuditorService
     private void CheckPasswordHistorySize()
     {
         const int minimumHistorySize = 24;
-        int historySize = GetPasswordHistorySize();
+        int historySize = _queryHelper?.GetPasswordHistorySize() ?? 0;
 
         AddFinding(
             "PWD-003",
@@ -187,14 +194,14 @@ public class AdAuditorService
     private void CheckMaximumPasswordAge()
     {
         const int maximumRecommendedDays = 90;
-        int maxPasswordAge = GetMaximumPasswordAgeDays();
+        int maxPasswordAge = _queryHelper?.GetMaximumPasswordAgeDays() ?? 0;
 
         AddFinding(
             "PWD-004",
             "Maximum Password Age",
             $"Maximum password age is {maxPasswordAge} days",
-            maxPasswordAge <= maximumRecommendedDays && maxPasswordAge > 0 
-                ? SeverityLevel.Informational 
+            maxPasswordAge <= maximumRecommendedDays && maxPasswordAge > 0
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.PasswordPolicy,
             "Set maximum password age to 90 days or less (or use modern authentication)",
@@ -207,7 +214,7 @@ public class AdAuditorService
 
     private void CheckReversibleEncryption()
     {
-        bool isEnabled = IsReversibleEncryptionEnabled();
+        bool isEnabled = _queryHelper?.IsReversibleEncryptionEnabled() ?? false;
 
         AddFinding(
             "PWD-005",
@@ -238,14 +245,14 @@ public class AdAuditorService
     private void CheckAccountLockoutThreshold()
     {
         const int recommendedThreshold = 5;
-        int threshold = GetAccountLockoutThreshold();
+        int threshold = _queryHelper?.GetAccountLockoutThreshold() ?? 0;
 
         AddFinding(
             "ACC-001",
             "Account Lockout Threshold",
             $"Account lockout threshold is {threshold} invalid logon attempts",
-            threshold <= recommendedThreshold && threshold > 0 
-                ? SeverityLevel.Informational 
+            threshold <= recommendedThreshold && threshold > 0
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.AccountPolicy,
             "Set account lockout threshold to 5 or fewer invalid logon attempts",
@@ -259,14 +266,14 @@ public class AdAuditorService
     private void CheckAccountLockoutDuration()
     {
         const int minimumDuration = 30;
-        int duration = GetAccountLockoutDurationMinutes();
+        int duration = _queryHelper?.GetAccountLockoutDurationMinutes() ?? 0;
 
         AddFinding(
             "ACC-002",
             "Account Lockout Duration",
             $"Account lockout duration is {duration} minutes",
-            duration >= minimumDuration || duration == 0 
-                ? SeverityLevel.Informational 
+            duration >= minimumDuration || duration == 0
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.AccountPolicy,
             "Set account lockout duration to at least 30 minutes",
@@ -280,14 +287,14 @@ public class AdAuditorService
     private void CheckResetAccountLockoutCounter()
     {
         const int recommendedResetTime = 30;
-        int resetTime = GetResetAccountLockoutCounterMinutes();
+        int resetTime = _queryHelper?.GetResetAccountLockoutCounterMinutes() ?? 0;
 
         AddFinding(
             "ACC-003",
             "Reset Account Lockout Counter",
             $"Lockout counter resets after {resetTime} minutes",
-            resetTime >= recommendedResetTime 
-                ? SeverityLevel.Informational 
+            resetTime >= recommendedResetTime
+                ? SeverityLevel.Informational
                 : SeverityLevel.Low,
             CheckCategory.AccountPolicy,
             "Configure reset time to at least 30 minutes",
@@ -300,7 +307,7 @@ public class AdAuditorService
 
     private void CheckGuestAccountStatus()
     {
-        bool isEnabled = IsGuestAccountEnabled();
+        bool isEnabled = _queryHelper?.IsGuestAccountEnabled() ?? false;
 
         AddFinding(
             "ACC-004",
@@ -318,7 +325,7 @@ public class AdAuditorService
 
     private void CheckAdministratorAccountName()
     {
-        string adminName = GetAdministratorAccountName();
+        string adminName = _queryHelper?.GetAdministratorAccountName() ?? "Administrator";
         bool isDefaultName = adminName.Equals("Administrator", StringComparison.OrdinalIgnoreCase);
 
         AddFinding(
@@ -349,14 +356,14 @@ public class AdAuditorService
     private void CheckMaxTicketLifetime()
     {
         const int maxRecommendedHours = 10;
-        int lifetimeHours = GetMaxTicketLifetimeHours();
+        int lifetimeHours = _queryHelper?.GetMaxTicketLifetimeHours() ?? 0;
 
         AddFinding(
             "KERB-001",
             "Maximum Ticket Lifetime",
             $"Maximum ticket lifetime is {lifetimeHours} hours",
-            lifetimeHours <= maxRecommendedHours 
-                ? SeverityLevel.Informational 
+            lifetimeHours <= maxRecommendedHours
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.Kerberos,
             "Set maximum ticket lifetime to 10 hours or less",
@@ -370,14 +377,14 @@ public class AdAuditorService
     private void CheckMaxRenewableLifetime()
     {
         const int maxRecommendedDays = 7;
-        int renewableDays = GetMaxRenewableLifetimeDays();
+        int renewableDays = _queryHelper?.GetMaxRenewableLifetimeDays() ?? 0;
 
         AddFinding(
             "KERB-002",
             "Maximum Renewable Lifetime",
             $"Maximum renewable lifetime is {renewableDays} days",
-            renewableDays <= maxRecommendedDays 
-                ? SeverityLevel.Informational 
+            renewableDays <= maxRecommendedDays
+                ? SeverityLevel.Informational
                 : SeverityLevel.Low,
             CheckCategory.Kerberos,
             "Set maximum renewable lifetime to 7 days or less",
@@ -391,14 +398,14 @@ public class AdAuditorService
     private void CheckMaxServiceTicketAge()
     {
         const int maxRecommendedDays = 1;
-        int serviceTicketAge = GetMaxServiceTicketAgeDays();
+        int serviceTicketAge = _queryHelper?.GetMaxServiceTicketAgeDays() ?? 0;
 
         AddFinding(
             "KERB-003",
             "Maximum Service Ticket Age",
             $"Maximum service ticket age is {serviceTicketAge} days",
-            serviceTicketAge <= maxRecommendedDays 
-                ? SeverityLevel.Informational 
+            serviceTicketAge <= maxRecommendedDays
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.Kerberos,
             "Set maximum service ticket age to 1 day or less",
@@ -411,7 +418,7 @@ public class AdAuditorService
 
     private void CheckKerberosEncryptionTypes()
     {
-        bool supportsWeakEncryption = HasWeakKerberosEncryption();
+        bool supportsWeakEncryption = _queryHelper?.HasWeakKerberosEncryption() ?? true;
 
         AddFinding(
             "KERB-004",
@@ -441,7 +448,7 @@ public class AdAuditorService
 
     private void CheckDomainAdminsGroupMembership()
     {
-        int memberCount = GetDomainAdminsMemberCount();
+        int memberCount = _queryHelper?.GetDomainAdminsMemberCount() ?? 0;
         bool hasExcessiveMembers = memberCount > 5;
 
         AddFinding(
@@ -460,7 +467,7 @@ public class AdAuditorService
 
     private void CheckEnterpriseAdminsGroupMembership()
     {
-        int memberCount = GetEnterpriseAdminsMemberCount();
+        int memberCount = _queryHelper?.GetEnterpriseAdminsMemberCount() ?? 0;
         bool hasExcessiveMembers = memberCount > 3;
 
         AddFinding(
@@ -479,7 +486,7 @@ public class AdAuditorService
 
     private void CheckSchemaAdminsGroupMembership()
     {
-        int memberCount = GetSchemaAdminsMemberCount();
+        int memberCount = _queryHelper?.GetSchemaAdminsMemberCount() ?? 0;
         bool hasExcessiveMembers = memberCount > 2;
 
         AddFinding(
@@ -498,7 +505,7 @@ public class AdAuditorService
 
     private void CheckAdministratorsGroupMembership()
     {
-        int memberCount = GetAdministratorsGroupMemberCount();
+        int memberCount = _queryHelper?.GetAdministratorsGroupMemberCount() ?? 0;
         bool hasExcessiveMembers = memberCount > 10;
 
         AddFinding(
@@ -517,7 +524,7 @@ public class AdAuditorService
 
     private void CheckPrivilegedGroupNesting()
     {
-        bool hasNestedPrivileges = HasNestedPrivilegedGroups();
+        bool hasNestedPrivileges = _queryHelper?.HasNestedPrivilegedGroups() ?? false;
 
         AddFinding(
             "GRP-005",
@@ -546,7 +553,7 @@ public class AdAuditorService
 
     private void CheckLdapSigning()
     {
-        bool isSigningRequired = IsLdapSigningRequired();
+        bool isSigningRequired = _queryHelper?.IsLdapSigningRequired() ?? false;
 
         AddFinding(
             "LDAP-001",
@@ -564,7 +571,7 @@ public class AdAuditorService
 
     private void CheckLdapChannelBinding()
     {
-        bool isChannelBindingEnabled = IsLdapChannelBindingEnabled();
+        bool isChannelBindingEnabled = _queryHelper?.IsLdapChannelBindingEnabled() ?? false;
 
         AddFinding(
             "LDAP-002",
@@ -582,7 +589,7 @@ public class AdAuditorService
 
     private void CheckAnonymousLdapAccess()
     {
-        bool allowsAnonymous = AllowsAnonymousLdapAccess();
+        bool allowsAnonymous = _queryHelper?.AllowsAnonymousLdapAccess() ?? false;
 
         AddFinding(
             "LDAP-003",
@@ -600,21 +607,21 @@ public class AdAuditorService
 
     private void CheckLdapsCertificate()
     {
-        bool hasValidCert = HasValidLdapsCertificate();
-        int daysUntilExpiry = GetLdapsCertificateDaysUntilExpiry();
+        bool hasValidCert = _queryHelper?.HasValidLdapsCertificate() ?? false;
+        int daysUntilExpiry = _queryHelper?.GetLdapsCertificateDaysUntilExpiry() ?? 0;
 
         AddFinding(
             "LDAP-004",
             "LDAPS Certificate Status",
-            hasValidCert 
-                ? $"LDAPS certificate valid for {daysUntilExpiry} days" 
+            hasValidCert
+                ? $"LDAPS certificate valid for {daysUntilExpiry} days"
                 : "No valid LDAPS certificate found",
-            hasValidCert && daysUntilExpiry > 30 
-                ? SeverityLevel.Informational 
+            hasValidCert && daysUntilExpiry > 30
+                ? SeverityLevel.Informational
                 : SeverityLevel.High,
             CheckCategory.LdapSecurity,
-            hasValidCert 
-                ? "Renew certificate before expiration" 
+            hasValidCert
+                ? "Renew certificate before expiration"
                 : "Install a valid LDAPS certificate",
             "Domain Controller Certificate",
             hasValidCert ? $"{daysUntilExpiry} days remaining" : "No certificate",
@@ -636,15 +643,15 @@ public class AdAuditorService
 
     private void CheckAccountLogonAuditing()
     {
-        bool successAuditing = IsAccountLogonSuccessAudited();
-        bool failureAuditing = IsAccountLogonFailureAudited();
+        bool successAuditing = _queryHelper?.IsAccountLogonSuccessAudited() ?? false;
+        bool failureAuditing = _queryHelper?.IsAccountLogonFailureAudited() ?? false;
 
         AddFinding(
             "AUD-001",
             "Account Logon Auditing",
             $"Success: {(successAuditing ? "Yes" : "No")}, Failure: {(failureAuditing ? "Yes" : "No")}",
-            successAuditing && failureAuditing 
-                ? SeverityLevel.Informational 
+            successAuditing && failureAuditing
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.AuditPolicy,
             "Enable both success and failure auditing for account logon events",
@@ -657,15 +664,15 @@ public class AdAuditorService
 
     private void CheckAccountManagementAuditing()
     {
-        bool successAuditing = IsAccountManagementSuccessAudited();
-        bool failureAuditing = IsAccountManagementFailureAudited();
+        bool successAuditing = _queryHelper?.IsAccountManagementSuccessAudited() ?? false;
+        bool failureAuditing = _queryHelper?.IsAccountManagementFailureAudited() ?? false;
 
         AddFinding(
             "AUD-002",
             "Account Management Auditing",
             $"Success: {(successAuditing ? "Yes" : "No")}, Failure: {(failureAuditing ? "Yes" : "No")}",
-            successAuditing && failureAuditing 
-                ? SeverityLevel.Informational 
+            successAuditing && failureAuditing
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.AuditPolicy,
             "Enable both success and failure auditing for account management",
@@ -678,7 +685,7 @@ public class AdAuditorService
 
     private void CheckDirectoryServiceAuditing()
     {
-        bool isAudited = IsDirectoryServiceAudited();
+        bool isAudited = _queryHelper?.IsDirectoryServiceAudited() ?? false;
 
         AddFinding(
             "AUD-003",
@@ -696,15 +703,15 @@ public class AdAuditorService
 
     private void CheckPrivilegeUseAuditing()
     {
-        bool successAuditing = IsPrivilegeUseSuccessAudited();
-        bool failureAuditing = IsPrivilegeUseFailureAudited();
+        bool successAuditing = _queryHelper?.IsPrivilegeUseSuccessAudited() ?? false;
+        bool failureAuditing = _queryHelper?.IsPrivilegeUseFailureAudited() ?? false;
 
         AddFinding(
             "AUD-004",
             "Privilege Use Auditing",
             $"Success: {(successAuditing ? "Yes" : "No")}, Failure: {(failureAuditing ? "Yes" : "No")}",
-            failureAuditing 
-                ? SeverityLevel.Informational 
+            failureAuditing
+                ? SeverityLevel.Informational
                 : SeverityLevel.Medium,
             CheckCategory.AuditPolicy,
             "Enable privilege use auditing to detect privilege escalation",
@@ -728,7 +735,7 @@ public class AdAuditorService
 
     private void CheckForestTrusts()
     {
-        int forestTrustCount = GetForestTrustCount();
+        int forestTrustCount = _queryHelper?.GetForestTrustCount() ?? 0;
 
         AddFinding(
             "TRUST-001",
@@ -746,7 +753,7 @@ public class AdAuditorService
 
     private void CheckExternalTrusts()
     {
-        int externalTrustCount = GetExternalTrustCount();
+        int externalTrustCount = _queryHelper?.GetExternalTrustCount() ?? 0;
 
         AddFinding(
             "TRUST-002",
@@ -764,7 +771,7 @@ public class AdAuditorService
 
     private void CheckTrustAuthenticationLevel()
     {
-        bool hasForestWideAuth = HasForestWideAuthentication();
+        bool hasForestWideAuth = _queryHelper?.HasForestWideAuthentication() ?? false;
 
         AddFinding(
             "TRUST-003",
@@ -782,7 +789,7 @@ public class AdAuditorService
 
     private void CheckSidFiltering()
     {
-        bool isSidFilteringEnabled = IsSidFilteringEnabled();
+        bool isSidFilteringEnabled = _queryHelper?.IsSidFilteringEnabled() ?? false;
 
         AddFinding(
             "TRUST-004",
@@ -811,7 +818,7 @@ public class AdAuditorService
 
     private void CheckServiceAccountPasswordPolicy()
     {
-        int accountsWithoutPasswordExpiry = GetServiceAccountsWithoutPasswordExpiry();
+        int accountsWithoutPasswordExpiry = _queryHelper?.GetServiceAccountsWithoutPasswordExpiry() ?? 0;
 
         AddFinding(
             "SVC-001",
@@ -829,7 +836,7 @@ public class AdAuditorService
 
     private void CheckServiceAccountPrivileges()
     {
-        int highPrivilegeCount = GetHighPrivilegeServiceAccountCount();
+        int highPrivilegeCount = _queryHelper?.GetHighPrivilegeServiceAccountCount() ?? 0;
 
         AddFinding(
             "SVC-002",
@@ -847,8 +854,8 @@ public class AdAuditorService
 
     private void CheckManagedServiceAccounts()
     {
-        int legacyCount = GetLegacyServiceAccountCount();
-        int gmsaCount = GetGmsaCount();
+        int legacyCount = _queryHelper?.GetLegacyServiceAccountCount() ?? 0;
+        int gmsaCount = _queryHelper?.GetGmsaCount() ?? 0;
 
         AddFinding(
             "SVC-003",
@@ -866,7 +873,7 @@ public class AdAuditorService
 
     private void CheckServiceAccountLogonRights()
     {
-        bool hasInteractiveLogon = HasServiceAccountInteractiveLogon();
+        bool hasInteractiveLogon = _queryHelper?.HasServiceAccountInteractiveLogon() ?? false;
 
         AddFinding(
             "SVC-004",
@@ -881,56 +888,4 @@ public class AdAuditorService
             !hasInteractiveLogon
         );
     }
-
-    #region Simulated Helper Methods
-
-    private int GetPasswordMinimumLength() => 8;
-    private bool IsPasswordComplexityEnabled() => true;
-    private int GetPasswordHistorySize() => 12;
-    private int GetMaximumPasswordAgeDays() => 42;
-    private bool IsReversibleEncryptionEnabled() => false;
-
-    private int GetAccountLockoutThreshold() => 0;
-    private int GetAccountLockoutDurationMinutes() => 0;
-    private int GetResetAccountLockoutCounterMinutes() => 30;
-    private bool IsGuestAccountEnabled() => false;
-    private string GetAdministratorAccountName() => "Administrator";
-
-    private int GetMaxTicketLifetimeHours() => 10;
-    private int GetMaxRenewableLifetimeDays() => 7;
-    private int GetMaxServiceTicketAgeDays() => 1;
-    private bool HasWeakKerberosEncryption() => true;
-
-    private int GetDomainAdminsMemberCount() => 4;
-    private int GetEnterpriseAdminsMemberCount() => 2;
-    private int GetSchemaAdminsMemberCount() => 1;
-    private int GetAdministratorsGroupMemberCount() => 8;
-    private bool HasNestedPrivilegedGroups() => false;
-
-    private bool IsLdapSigningRequired() => true;
-    private bool IsLdapChannelBindingEnabled() => false;
-    private bool AllowsAnonymousLdapAccess() => false;
-    private bool HasValidLdapsCertificate() => true;
-    private int GetLdapsCertificateDaysUntilExpiry() => 180;
-
-    private bool IsAccountLogonSuccessAudited() => true;
-    private bool IsAccountLogonFailureAudited() => true;
-    private bool IsAccountManagementSuccessAudited() => true;
-    private bool IsAccountManagementFailureAudited() => false;
-    private bool IsDirectoryServiceAudited() => true;
-    private bool IsPrivilegeUseSuccessAudited() => false;
-    private bool IsPrivilegeUseFailureAudited() => true;
-
-    private int GetForestTrustCount() => 2;
-    private int GetExternalTrustCount() => 1;
-    private bool HasForestWideAuthentication() => false;
-    private bool IsSidFilteringEnabled() => true;
-
-    private int GetServiceAccountsWithoutPasswordExpiry() => 5;
-    private int GetHighPrivilegeServiceAccountCount() => 3;
-    private int GetLegacyServiceAccountCount() => 8;
-    private int GetGmsaCount() => 3;
-    private bool HasServiceAccountInteractiveLogon() => false;
-
-    #endregion
 }

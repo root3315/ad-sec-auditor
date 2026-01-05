@@ -217,6 +217,292 @@ public class AuditorServiceTests
 }
 
 /// <summary>
+/// Unit tests for the AdQueryHelper
+/// </summary>
+public class AdQueryHelperTests
+{
+    [Fact]
+    public void Constructor_WithOptions_SetsProperties()
+    {
+        // Arrange
+        var options = new AuditOptions
+        {
+            TargetDomain = "test.local",
+            DomainController = "dc01.test.local",
+            Username = "testuser",
+            Password = "testpass"
+        };
+
+        // Act
+        var helper = new AdQueryHelper(options);
+
+        // Assert
+        Assert.NotNull(helper);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetPasswordMinimumLength_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetPasswordMinimumLength();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void IsPasswordComplexityEnabled_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.IsPasswordComplexityEnabled();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetPasswordHistorySize_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetPasswordHistorySize();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetMaximumPasswordAgeDays_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetMaximumPasswordAgeDays();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void IsReversibleEncryptionEnabled_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.IsReversibleEncryptionEnabled();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetAccountLockoutThreshold_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetAccountLockoutThreshold();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetAccountLockoutDurationMinutes_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetAccountLockoutDurationMinutes();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void IsGuestAccountEnabled_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.IsGuestAccountEnabled();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetAdministratorAccountName_ReturnsString()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetAdministratorAccountName();
+
+        // Assert
+        Assert.NotNull(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetDomainAdminsMemberCount_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetDomainAdminsMemberCount();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void HasNestedPrivilegedGroups_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.HasNestedPrivilegedGroups();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void IsLdapSigningRequired_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.IsLdapSigningRequired();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void HasWeakKerberosEncryption_ReturnsBool()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.HasWeakKerberosEncryption();
+
+        // Assert
+        Assert.IsType<bool>(result);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetForestTrustCount_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetForestTrustCount();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetServiceAccountsWithoutPasswordExpiry_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetServiceAccountsWithoutPasswordExpiry();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void GetGmsaCount_ReturnsInt()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act
+        var result = helper.GetGmsaCount();
+
+        // Assert
+        Assert.IsType<int>(result);
+        Assert.True(result >= 0);
+        helper.Dispose();
+    }
+
+    [Fact]
+    public void Dispose_ReleasesResources()
+    {
+        // Arrange
+        var options = new AuditOptions { TargetDomain = "test.local" };
+        var helper = new AdQueryHelper(options);
+
+        // Act & Assert - should not throw
+        helper.Dispose();
+    }
+}
+
+/// <summary>
 /// Unit tests for the ReportGenerator
 /// </summary>
 public class ReportGeneratorTests
