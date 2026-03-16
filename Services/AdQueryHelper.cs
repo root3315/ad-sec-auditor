@@ -18,6 +18,8 @@ public class AdQueryHelper : IDisposable
     private PrincipalContext? _principalContext;
     private DirectoryEntry? _rootEntry;
     private bool _disposed;
+    private const int MaxRetries = 3;
+    private const int BaseDelayMs = 1000;
 
     public AdQueryHelper(AuditOptions options)
     {
@@ -36,18 +38,21 @@ public class AdQueryHelper : IDisposable
             ? ContextType.Domain
             : ContextType.Domain;
 
-        if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+        _principalContext = ExecuteWithRetry(() =>
         {
-            _principalContext = string.IsNullOrEmpty(_domainController)
-                ? new PrincipalContext(contextType, _targetDomain, _username, _password)
-                : new PrincipalContext(contextType, _domainController, _targetDomain, _username, _password);
-        }
-        else
-        {
-            _principalContext = string.IsNullOrEmpty(_domainController)
-                ? new PrincipalContext(contextType, _targetDomain)
-                : new PrincipalContext(contextType, _domainController, _targetDomain);
-        }
+            if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+            {
+                return string.IsNullOrEmpty(_domainController)
+                    ? new PrincipalContext(contextType, _targetDomain, _username, _password)
+                    : new PrincipalContext(contextType, _domainController, _targetDomain, _username, _password);
+            }
+            else
+            {
+                return string.IsNullOrEmpty(_domainController)
+                    ? new PrincipalContext(contextType, _targetDomain)
+                    : new PrincipalContext(contextType, _domainController, _targetDomain);
+            }
+        }, "PrincipalContext creation");
 
         return _principalContext;
     }
@@ -61,14 +66,14 @@ public class AdQueryHelper : IDisposable
             ? $"LDAP://{_targetDomain}"
             : $"LDAP://{_domainController}/{_targetDomain}";
 
-        if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+        _rootEntry = ExecuteWithRetry(() =>
         {
-            _rootEntry = new DirectoryEntry(path, _username, _password);
-        }
-        else
-        {
-            _rootEntry = new DirectoryEntry(path);
-        }
+            if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+            {
+                return new DirectoryEntry(path, _username, _password);
+            }
+            return new DirectoryEntry(path);
+        }, "Root DirectoryEntry creation");
 
         return _rootEntry;
     }
@@ -79,12 +84,87 @@ public class AdQueryHelper : IDisposable
             ? $"LDAP://{distinguishedName}"
             : $"LDAP://{_domainController}/{distinguishedName}";
 
-        if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+        return ExecuteWithRetry(() =>
         {
-            return new DirectoryEntry(path, _username, _password);
+            if (!string.IsNullOrEmpty(_username) && !string.IsNullOrEmpty(_password))
+            {
+                return new DirectoryEntry(path, _username, _password);
+            }
+            return new DirectoryEntry(path);
+        }, $"DirectoryEntry creation for {distinguishedName}");
+    }
+
+    /// <summary>
+    /// Executes an AD operation with retry logic and exponential backoff
+    /// </summary>
+    private T ExecuteWithRetry<T>(Func<T> operation, string operationName)
+    {
+        int lastExceptionIndex = -1;
+        Exception? lastException = null;
+
+        for (int attempt = 1; attempt <= MaxRetries; attempt++)
+        {
+            try
+            {
+                return operation();
+            }
+            catch (Exception ex) when (ex is System.DirectoryServices.DirectoryServicesException 
+                                       || ex is System.Runtime.InteropServices.COMException
+                                       || ex is TimeoutException
+                                       || ex is System.Net.Sockets.SocketException)
+            {
+                lastException = ex;
+                lastExceptionIndex = attempt;
+
+                if (attempt < MaxRetries)
+                {
+                    int delay = BaseDelayMs * (1 << (attempt - 1));
+                    Thread.Sleep(delay);
+                }
+            }
         }
 
-        return new DirectoryEntry(path);
+        throw new DirectoryServicesException(
+            $"Failed to execute {operationName} after {MaxRetries} attempts. " +
+            $"Last error: {lastException?.Message}",
+            lastException);
+    }
+
+    /// <summary>
+    /// Executes an AD operation with retry logic - void returning version
+    /// </summary>
+    private void ExecuteWithRetry(Action operation, string operationName)
+    {
+        int lastExceptionIndex = -1;
+        Exception? lastException = null;
+
+        for (int attempt = 1; attempt <= MaxRetries; attempt++)
+        {
+            try
+            {
+                operation();
+                return;
+            }
+            catch (Exception ex) when (ex is System.DirectoryServices.DirectoryServicesException 
+                                       || ex is System.Runtime.InteropServices.COMException
+                                       || ex is TimeoutException
+                                       || ex is System.Net.Sockets.SocketException)
+            {
+                lastException = ex;
+                lastExceptionIndex = attempt;
+
+                if (attempt < MaxRetries)
+                {
+                    int delay = BaseDelayMs * (1 << (attempt - 1));
+                    Thread.Sleep(delay);
+                }
+            }
+        }
+
+        throw new DirectoryServicesException(
+            $"Failed to execute {operationName} after {MaxRetries} attempts. " +
+            $"Last error: {lastException?.Message}",
+            lastException);
     }
 
     /// <summary>
@@ -837,7 +917,6 @@ public class AdQueryHelper : IDisposable
                 return 0;
 
             using var dcEntry = CreateDirectoryEntry(dcPath);
-            dcEntry.RefreshCache(new[] { "serverReferenceBL" });
 
             // Check for certificate in the NTDS Settings
             using var searcher = new DirectorySearcher(dcEntry)
@@ -1380,10 +1459,10 @@ public enum UserAccountControlFlags
     PasswordCannotChange = 0x0040,
     EncryptedTextPasswordAllowed = 0x0080,
     TempDuplicateAccount = 0x0100,
-    NormalAccount = 0x0200,
     InterDomainTrustAccount = 0x0800,
     WorkstationTrustAccount = 0x1000,
     ServerTrustAccount = 0x2000,
+    NormalAccount = 0x0200,
     DontExpirePassword = 0x10000,
     MnsLogonAccount = 0x20000,
     SmartCardRequired = 0x40000,
